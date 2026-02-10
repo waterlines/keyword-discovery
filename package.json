@@ -1,0 +1,39 @@
+{
+  "name": "keyword-discovery",
+  "version": "1.0.0",
+  "description": "新词发现工具 - 从多个平台发现搜索量上升且有潜力的新词",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "frontend:dev": "cd frontend && npm run dev",
+    "frontend:build": "cd frontend && npm install && npm run build",
+    "build": "npm run frontend:build",
+    "test": "jest",
+    "lint": "eslint src/"
+  },
+  "keywords": [
+    "keyword",
+    "seo",
+    "trends",
+    "discovery"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.6.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "google-trends-api": "^4.9.2",
+    "node-cron": "^3.0.3",
+    "sql.js": "^1.10.0",
+    "uuid": "^9.0.1",
+    "winston": "^3.11.0"
+  },
+  "devDependencies": {
+    "eslint": "^8.54.0",
+    "jest": "^29.7.0",
+    "nodemon": "^3.0.1"
+  }
+}
