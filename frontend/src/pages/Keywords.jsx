@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { 
   Table, Card, Button, Input, Select, Tag, Space, Modal, 
-  Descriptions, message, Popconfirm, Dropdown, Pagination, Spin
+  Descriptions, message, Popconfirm, Dropdown, Pagination, Spin,
+  InputNumber, Popover
 } from 'antd'
 import { 
   SearchOutlined, 
@@ -13,7 +15,9 @@ import {
   MoreOutlined,
   ArrowUpOutlined,
   ArrowDownOutlined,
-  MinusOutlined
+  MinusOutlined,
+  FilterOutlined,
+  EditOutlined
 } from '@ant-design/icons'
 import { keywordApi } from '../services/api'
 import dayjs from 'dayjs'
@@ -71,19 +75,43 @@ const competitionNames = {
   high: '高'
 }
 
+const categoryNames = {
+  tech: '科技',
+  finance: '金融',
+  health: '健康',
+  education: '教育',
+  entertainment: '娱乐',
+  sports: '体育',
+  travel: '旅游',
+  food: '美食',
+  fashion: '时尚',
+  other: '其他'
+}
+
 function Keywords() {
+  const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
   const [keywords, setKeywords] = useState([])
   const [pagination, setPagination] = useState({ page: 1, pageSize: 20, total: 0 })
   const [selectedRowKeys, setSelectedRowKeys] = useState([])
   const [detailModal, setDetailModal] = useState({ visible: false, keyword: null })
+  const [batchEditModal, setBatchEditModal] = useState({ visible: false, field: '', value: '' })
   
   // 筛选条件
   const [filters, setFilters] = useState({
     status: undefined,
     platform: undefined,
-    search: ''
+    category: undefined,
+    competition: undefined,
+    search: '',
+    minVolume: undefined,
+    maxVolume: undefined,
+    minGrowth: undefined,
+    maxGrowth: undefined
   })
+
+  // 高级筛选显示状态
+  const [showAdvancedFilter, setShowAdvancedFilter] = useState(false)
 
   useEffect(() => {
     loadKeywords()
@@ -97,6 +125,13 @@ function Keywords() {
         pageSize: pagination.pageSize,
         ...filters
       }
+      
+      // 移除空值参数
+      Object.keys(params).forEach(key => {
+        if (params[key] === undefined || params[key] === '' || params[key] === null) {
+          delete params[key]
+        }
+      })
       
       const result = await keywordApi.getList(params)
       
@@ -119,6 +154,22 @@ function Keywords() {
 
   const handleFilterChange = (key, value) => {
     setFilters(prev => ({ ...prev, [key]: value }))
+    setPagination(prev => ({ ...prev, page: 1 }))
+    setTimeout(loadKeywords, 0)
+  }
+
+  const handleResetFilters = () => {
+    setFilters({
+      status: undefined,
+      platform: undefined,
+      category: undefined,
+      competition: undefined,
+      search: '',
+      minVolume: undefined,
+      maxVolume: undefined,
+      minGrowth: undefined,
+      maxGrowth: undefined
+    })
     setPagination(prev => ({ ...prev, page: 1 }))
     setTimeout(loadKeywords, 0)
   }
@@ -175,8 +226,95 @@ function Keywords() {
     }
   }
 
+  // 批量操作
+  const handleBatchStatusChange = async (status) => {
+    if (selectedRowKeys.length === 0) {
+      message.warning('请先选择关键词')
+      return
+    }
+    
+    try {
+      const result = await keywordApi.batchUpdateStatus(selectedRowKeys, status)
+      if (result.success) {
+        message.success(`成功更新 ${result.data.count} 条记录`)
+        setSelectedRowKeys([])
+        loadKeywords()
+      }
+    } catch (error) {
+      message.error('批量更新失败: ' + error.message)
+    }
+  }
+
+  const handleBatchDelete = async () => {
+    if (selectedRowKeys.length === 0) {
+      message.warning('请先选择关键词')
+      return
+    }
+    
+    Modal.confirm({
+      title: '确认批量删除',
+      content: `确定要删除选中的 ${selectedRowKeys.length} 个关键词吗？`,
+      onOk: async () => {
+        try {
+          const result = await keywordApi.batchDelete(selectedRowKeys)
+          if (result.success) {
+            message.success(`成功删除 ${result.data.count} 条记录`)
+            setSelectedRowKeys([])
+            loadKeywords()
+          }
+        } catch (error) {
+          message.error('批量删除失败: ' + error.message)
+        }
+      }
+    })
+  }
+
+  const handleBatchSync = async () => {
+    if (selectedRowKeys.length === 0) {
+      message.warning('请先选择关键词')
+      return
+    }
+    
+    try {
+      message.loading({ content: '正在批量同步...', key: 'batchSync' })
+      const result = await keywordApi.batchSyncToFeishu(selectedRowKeys)
+      if (result.success) {
+        message.success({ content: `成功同步 ${result.data.synced} 条记录`, key: 'batchSync' })
+        setSelectedRowKeys([])
+        loadKeywords()
+      }
+    } catch (error) {
+      message.error({ content: '批量同步失败: ' + error.message, key: 'batchSync' })
+    }
+  }
+
+  const handleBatchEdit = (field) => {
+    if (selectedRowKeys.length === 0) {
+      message.warning('请先选择关键词')
+      return
+    }
+    setBatchEditModal({ visible: true, field, value: '' })
+  }
+
+  const handleSaveBatchEdit = async () => {
+    try {
+      const result = await keywordApi.batchUpdateInfo(selectedRowKeys, { 
+        [batchEditModal.field]: batchEditModal.value 
+      })
+      if (result.success) {
+        message.success(`成功更新 ${result.data.count} 条记录`)
+        setBatchEditModal({ visible: false, field: '', value: '' })
+        setSelectedRowKeys([])
+        loadKeywords()
+      }
+    } catch (error) {
+      message.error('批量更新失败: ' + error.message)
+    }
+  }
+
   const showDetail = (record) => {
-    setDetailModal({ visible: true, keyword: record })
+    // 跳转到详情页
+    navigate(`/keywords/${record.id}`)
   }
 
   const columns = [
@@ -233,21 +371,11 @@ function Keywords() {
       dataIndex: 'category',
       key: 'category',
       width: 80,
-      render: (val) => {
-        const categoryNames = {
-          tech: '科技',
-          finance: '金融',
-          health: '健康',
-          education: '教育',
-          entertainment: '娱乐',
-          sports: '体育',
-          travel: '旅游',
-          food: '美食',
-          fashion: '时尚',
-          other: '其他'
-        }
-        return categoryNames[val] || val
-      }
+      render: (val) => (
+        <Tag color="blue">
+          {categoryNames[val] || val}
+        </Tag>
+      )
     },
     {
       title: '竞争程度',
@@ -343,6 +471,51 @@ function Keywords() {
     onChange: setSelectedRowKeys
   }
 
+  // 批量操作菜单
+  const batchMenuItems = [
+    {
+      key: 'batchProcessed',
+      label: '批量标记为已处理',
+      onClick: () => handleBatchStatusChange('processed')
+    },
+    {
+      key: 'batchPending',
+      label: '批量标记为待处理',
+      onClick: () => handleBatchStatusChange('pending')
+    },
+    {
+      key: 'batchIgnored',
+      label: '批量标记为已忽略',
+      onClick: () => handleBatchStatusChange('ignored')
+    },
+    { type: 'divider' },
+    {
+      key: 'batchCategory',
+      label: '批量设置分类',
+      onClick: () => handleBatchEdit('category')
+    },
+    {
+      key: 'batchCompetition',
+      label: '批量设置竞争程度',
+      onClick: () => handleBatchEdit('competition_level')
+    },
+    { type: 'divider' },
+    {
+      key: 'batchSync',
+      label: '批量同步到飞书',
+      icon: <CloudUploadOutlined />,
+      onClick: handleBatchSync
+    },
+    { type: 'divider' },
+    {
+      key: 'batchDelete',
+      label: '批量删除',
+      icon: <DeleteOutlined />,
+      danger: true,
+      onClick: handleBatchDelete
+    }
+  ]
+
   return (
     <div>
       <div className="page-header">
@@ -352,13 +525,15 @@ function Keywords() {
       <Card>
         {/* 工具栏 */}
         <div className="table-actions">
-          <div className="left">
+          <div className="left" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <Search
               placeholder="搜索关键词"
               allowClear
               onSearch={handleSearch}
               style={{ width: 250 }}
               enterButton={<SearchOutlined />}
+              value={filters.search}
+              onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
             />
             <Select
               placeholder="选择状态"
@@ -382,8 +557,87 @@ function Keywords() {
                 <Option key={key} value={key}>{name}</Option>
               ))}
             </Select>
+            <Select
+              placeholder="选择分类"
+              allowClear
+              style={{ width: 120 }}
+              value={filters.category}
+              onChange={(val) => handleFilterChange('category', val)}
+            >
+              {Object.entries(categoryNames).map(([key, name]) => (
+                <Option key={key} value={key}>{name}</Option>
+              ))}
+            </Select>
+            <Select
+              placeholder="竞争程度"
+              allowClear
+              style={{ width: 120 }}
+              value={filters.competition}
+              onChange={(val) => handleFilterChange('competition', val)}
+            >
+              {Object.entries(competitionNames).map(([key, name]) => (
+                <Option key={key} value={key}>{name}</Option>
+              ))}
+            </Select>
+            <Popover
+              content={
+                <div style={{ width: 300 }}>
+                  <div style={{ marginBottom: 8 }}>
+                    <span style={{ width: 60, display: 'inline-block' }}>搜索量:</span>
+                    <InputNumber 
+                      placeholder="最小" 
+                      style={{ width: 100 }} 
+                      value={filters.minVolume}
+                      onChange={(val) => setFilters(prev => ({ ...prev, minVolume: val }))}
+                    />
+                    <span style={{ margin: '0 8px' }}>-</span>
+                    <InputNumber 
+                      placeholder="最大" 
+                      style={{ width: 100 }}
+                      value={filters.maxVolume}
+                      onChange={(val) => setFilters(prev => ({ ...prev, maxVolume: val }))}
+                    />
+                  </div>
+                  <div style={{ marginBottom: 8 }}>
+                    <span style={{ width: 60, display: 'inline-block' }}>增长率:</span>
+                    <InputNumber 
+                      placeholder="最小%" 
+                      style={{ width: 100 }} 
+                      value={filters.minGrowth}
+                      onChange={(val) => setFilters(prev => ({ ...prev, minGrowth: val }))}
+                    />
+                    <span style={{ margin: '0 8px' }}>-</span>
+                    <InputNumber 
+                      placeholder="最大%" 
+                      style={{ width: 100 }}
+                      value={filters.maxGrowth}
+                      onChange={(val) => setFilters(prev => ({ ...prev, maxGrowth: val }))}
+                    />
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <Button size="small" onClick={handleResetFilters} style={{ marginRight: 8 }}>重置</Button>
+                    <Button size="small" type="primary" onClick={loadKeywords}>应用</Button>
+                  </div>
+                </div>
+              }
+              title="高级筛选"
+              trigger="click"
+              open={showAdvancedFilter}
+              onOpenChange={setShowAdvancedFilter}
+            >
+              <Button icon={<FilterOutlined />} type={showAdvancedFilter ? 'primary' : 'default'}>
+                高级筛选
+              </Button>
+            </Popover>
           </div>
-          <div className="right">
+          <div className="right" style={{ display: 'flex', gap: 8 }}>
+            {selectedRowKeys.length > 0 && (
+              <Dropdown menu={{ items: batchMenuItems }}>
+                <Button>
+                  批量操作 ({selectedRowKeys.length})
+                </Button>
+              </Dropdown>
+            )}
             <Button icon={<ReloadOutlined />} onClick={loadKeywords}>
               刷新
             </Button>
@@ -400,7 +654,7 @@ function Keywords() {
           rowKey="id"
           loading={loading}
           rowSelection={rowSelection}
-          scroll={{ x: 1300 }}
+          scroll={{ x: 1400 }}
           pagination={{
             current: pagination.page,
             pageSize: pagination.pageSize,
@@ -415,12 +669,18 @@ function Keywords() {
         />
       </Card>
 
-      {/* 详情弹窗 */}
+      {/* 详情弹窗（保留用于快速预览） */}
       <Modal
         title="关键词详情"
         open={detailModal.visible}
         onCancel={() => setDetailModal({ visible: false, keyword: null })}
         footer={[
+          <Button key="detail" type="primary" onClick={() => {
+            setDetailModal({ visible: false, keyword: null })
+            navigate(`/keywords/${detailModal.keyword.id}`)
+          }}>
+            查看完整详情
+          </Button>,
           <Button key="close" onClick={() => setDetailModal({ visible: false, keyword: null })}>
             关闭
           </Button>
@@ -453,7 +713,7 @@ function Keywords() {
               </span>
             </Descriptions.Item>
             <Descriptions.Item label="分类">
-              {detailModal.keyword.category}
+              {categoryNames[detailModal.keyword.category] || detailModal.keyword.category}
             </Descriptions.Item>
             <Descriptions.Item label="竞争程度">
               <Tag color={competitionColors[detailModal.keyword.competition_level]}>
@@ -478,6 +738,43 @@ function Keywords() {
               {detailModal.keyword.notes || '无'}
             </Descriptions.Item>
           </Descriptions>
+        )}
+      </Modal>
+
+      {/* 批量编辑弹窗 */}
+      <Modal
+        title={
+          batchEditModal.field === 'category' ? '批量设置分类' :
+          batchEditModal.field === 'competition_level' ? '批量设置竞争程度' : '批量编辑'
+        }
+        open={batchEditModal.visible}
+        onOk={handleSaveBatchEdit}
+        onCancel={() => setBatchEditModal({ visible: false, field: '', value: '' })}
+      >
+        <p>将为选中的 {selectedRowKeys.length} 个关键词设置：</p>
+        {batchEditModal.field === 'category' && (
+          <Select
+            style={{ width: '100%' }}
+            value={batchEditModal.value}
+            onChange={(val) => setBatchEditModal(prev => ({ ...prev, value: val }))}
+            placeholder="请选择分类"
+          >
+            {Object.entries(categoryNames).map(([key, name]) => (
+              <Option key={key} value={key}>{name}</Option>
+            ))}
+          </Select>
+        )}
+        {batchEditModal.field === 'competition_level' && (
+          <Select
+            style={{ width: '100%' }}
+            value={batchEditModal.value}
+            onChange={(val) => setBatchEditModal(prev => ({ ...prev, value: val }))}
+            placeholder="请选择竞争程度"
+          >
+            {Object.entries(competitionNames).map(([key, name]) => (
+              <Option key={key} value={key}>{name}</Option>
+            ))}
+          </Select>
         )}
       </Modal>
     </div>

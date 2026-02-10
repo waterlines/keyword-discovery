@@ -270,6 +270,22 @@ const KeywordModel = {
       params.push(options.platform);
     }
 
+    if (options.category) {
+      sql += ' AND category = ?';
+      params.push(options.category);
+    }
+
+    if (options.competition) {
+      sql += ' AND competition_level = ?';
+      params.push(options.competition);
+    }
+
+    if (options.search) {
+      sql += ' AND (keyword LIKE ? OR related_keywords LIKE ? OR notes LIKE ?)';
+      const searchPattern = `%${options.search}%`;
+      params.push(searchPattern, searchPattern, searchPattern);
+    }
+
     if (options.minVolume !== undefined) {
       sql += ' AND search_volume >= ?';
       params.push(options.minVolume);
@@ -283,6 +299,11 @@ const KeywordModel = {
     if (options.minGrowth !== undefined) {
       sql += ' AND growth_rate >= ?';
       params.push(options.minGrowth);
+    }
+
+    if (options.maxGrowth !== undefined) {
+      sql += ' AND growth_rate <= ?';
+      params.push(options.maxGrowth);
     }
 
     sql += ' ORDER BY discovery_time DESC';
@@ -317,6 +338,42 @@ const KeywordModel = {
       params.push(options.platform);
     }
 
+    if (options.category) {
+      sql += ' AND category = ?';
+      params.push(options.category);
+    }
+
+    if (options.competition) {
+      sql += ' AND competition_level = ?';
+      params.push(options.competition);
+    }
+
+    if (options.search) {
+      sql += ' AND (keyword LIKE ? OR related_keywords LIKE ? OR notes LIKE ?)';
+      const searchPattern = `%${options.search}%`;
+      params.push(searchPattern, searchPattern, searchPattern);
+    }
+
+    if (options.minVolume !== undefined) {
+      sql += ' AND search_volume >= ?';
+      params.push(options.minVolume);
+    }
+
+    if (options.maxVolume !== undefined) {
+      sql += ' AND search_volume <= ?';
+      params.push(options.maxVolume);
+    }
+
+    if (options.minGrowth !== undefined) {
+      sql += ' AND growth_rate >= ?';
+      params.push(options.minGrowth);
+    }
+
+    if (options.maxGrowth !== undefined) {
+      sql += ' AND growth_rate <= ?';
+      params.push(options.maxGrowth);
+    }
+
     const result = queryOne(sql, params);
     return result ? result.count : 0;
   },
@@ -327,6 +384,68 @@ const KeywordModel = {
   updateStatus(id, status) {
     const now = formatDate(new Date());
     return execute('UPDATE keywords SET status = ?, last_updated = ? WHERE id = ?', [status, now, id]);
+  },
+
+  /**
+   * 更新关键词信息
+   */
+  updateInfo(id, data) {
+    const keyword = this.findById(id);
+    if (!keyword) return null;
+    
+    const now = formatDate(new Date());
+    const updates = [];
+    const params = [];
+    
+    if (data.category !== undefined) {
+      updates.push('category = ?');
+      params.push(data.category);
+    }
+    if (data.notes !== undefined) {
+      updates.push('notes = ?');
+      params.push(data.notes);
+    }
+    if (data.competition_level !== undefined) {
+      updates.push('competition_level = ?');
+      params.push(data.competition_level);
+    }
+    if (data.related_keywords !== undefined) {
+      updates.push('related_keywords = ?');
+      params.push(data.related_keywords);
+    }
+    
+    if (updates.length === 0) return keyword;
+    
+    updates.push('last_updated = ?');
+    params.push(now);
+    params.push(id);
+    
+    execute(`UPDATE keywords SET ${updates.join(', ')} WHERE id = ?`, params);
+    return this.findById(id);
+  },
+
+  /**
+   * 批量更新关键词信息
+   */
+  batchUpdateInfo(ids, data) {
+    let count = 0;
+    for (const id of ids) {
+      const result = this.updateInfo(id, data);
+      if (result) count++;
+    }
+    return count;
+  },
+
+  /**
+   * 批量删除关键词
+   */
+  batchDelete(ids) {
+    let count = 0;
+    for (const id of ids) {
+      const result = this.delete(id);
+      if (result.success !== false) count++;
+    }
+    return count;
   },
 
   /**

@@ -208,6 +208,16 @@ class KeywordService {
   }
 
   /**
+   * 更新关键词信息
+   * @param {string} id - 关键词ID
+   * @param {Object} data - 更新数据
+   * @returns {Object|null}
+   */
+  updateKeywordInfo(id, data) {
+    return KeywordModel.updateInfo(id, data);
+  }
+
+  /**
    * 更新关键词状态
    * @param {string} id - 关键词ID
    * @param {string} status - 新状态
@@ -215,6 +225,79 @@ class KeywordService {
    */
   updateKeywordStatus(id, status) {
     return KeywordModel.updateStatus(id, status);
+  }
+
+  /**
+   * 批量更新关键词状态
+   * @param {Array} ids - 关键词ID数组
+   * @param {string} status - 新状态
+   * @returns {number} 更新的数量
+   */
+  batchUpdateStatus(ids, status) {
+    let count = 0;
+    for (const id of ids) {
+      const result = KeywordModel.updateStatus(id, status);
+      if (result.success !== false) count++;
+    }
+    return count;
+  }
+
+  /**
+   * 批量更新关键词信息
+   * @param {Array} ids - 关键词ID数组
+   * @param {Object} data - 更新数据
+   * @returns {number} 更新的数量
+   */
+  batchUpdateInfo(ids, data) {
+    return KeywordModel.batchUpdateInfo(ids, data);
+  }
+
+  /**
+   * 批量删除关键词
+   * @param {Array} ids - 关键词ID数组
+   * @returns {number} 删除的数量
+   */
+  batchDelete(ids) {
+    return KeywordModel.batchDelete(ids);
+  }
+
+  /**
+   * 批量同步到飞书
+   * @param {Array} ids - 关键词ID数组
+   * @returns {Promise<Object>}
+   */
+  async batchSyncToFeishu(ids) {
+    if (!feishuService.isConfigured()) {
+      throw new Error('飞书配置不完整');
+    }
+
+    const keywordsToSync = [];
+    for (const id of ids) {
+      const keyword = KeywordModel.findById(id);
+      if (keyword && !keyword.feishu_record_id) {
+        keywordsToSync.push(keyword);
+      }
+    }
+
+    if (keywordsToSync.length === 0) {
+      return { synced: 0, total: ids.length, message: '没有需要同步的关键词' };
+    }
+
+    const results = await feishuService.batchCreateRecords(keywordsToSync);
+    
+    if (results) {
+      for (let i = 0; i < keywordsToSync.length && i < results.length; i++) {
+        KeywordModel.updateFeishuRecordId(
+          keywordsToSync[i].id,
+          results[i].record_id
+        );
+      }
+    }
+
+    return {
+      synced: results ? results.length : 0,
+      total: ids.length
+    };
   }
 
   /**

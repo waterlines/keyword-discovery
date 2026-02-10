@@ -34,6 +34,9 @@ export const keywordApi = {
   // 更新关键词状态
   updateStatus: (id, status) => api.put(`/keywords/${id}/status`, { status }),
   
+  // 更新关键词信息（分类、备注、竞争程度等）
+  updateInfo: (id, data) => api.put(`/keywords/${id}`, data),
+  
   // 删除关键词
   delete: (id) => api.delete(`/keywords/${id}`),
   
@@ -47,7 +50,19 @@ export const keywordApi = {
   export: () => api.get('/keywords/export', { responseType: 'blob' }),
   
   // 获取关键词历史
-  getHistory: (id) => api.get(`/keywords/${id}/history`)
+  getHistory: (id) => api.get(`/keywords/${id}/history`),
+  
+  // 批量更新状态
+  batchUpdateStatus: (ids, status) => api.put('/keywords/batch/status', { ids, status }),
+  
+  // 批量更新信息
+  batchUpdateInfo: (ids, data) => api.put('/keywords/batch', { ids, data }),
+  
+  // 批量删除
+  batchDelete: (ids) => api.post('/keywords/batch/delete', { ids }),
+  
+  // 批量同步到飞书
+  batchSyncToFeishu: (ids) => api.post('/keywords/batch/sync', { ids })
 }
 
 // 任务相关API

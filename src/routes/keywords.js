@@ -13,16 +13,23 @@ const { PLATFORM_NAMES, KEYWORD_STATUS, STATUS_NAMES } = require('../config/cons
  */
 router.get('/', (req, res) => {
   try {
-    const { page, pageSize, status, platform, minVolume, maxVolume, minGrowth } = req.query;
+    const {
+      page, pageSize, status, platform, category, competition,
+      minVolume, maxVolume, minGrowth, maxGrowth, search
+    } = req.query;
     
     const options = {};
     if (page) options.page = parseInt(page);
     if (pageSize) options.pageSize = parseInt(pageSize);
     if (status) options.status = status;
     if (platform) options.platform = platform;
+    if (category) options.category = category;
+    if (competition) options.competition = competition;
     if (minVolume) options.minVolume = parseInt(minVolume);
     if (maxVolume) options.maxVolume = parseInt(maxVolume);
-    if (minGrowth) options.minGrowth = parseInt(minGrowth);
+    if (minGrowth) options.minGrowth = parseFloat(minGrowth);
+    if (maxGrowth) options.maxGrowth = parseFloat(maxGrowth);
+    if (search) options.search = search;
 
     const result = keywordService.getKeywords(options);
     
@@ -123,6 +130,42 @@ router.get('/:id', (req, res) => {
     res.json({
       success: true,
       data: keyword
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+/**
+ * PUT /api/keywords/:id
+ * 更新关键词信息（分类、备注、竞争程度等）
+ */
+router.put('/:id', (req, res) => {
+  try {
+    const { category, notes, competition_level, related_keywords } = req.body;
+    
+    const updateData = {};
+    if (category !== undefined) updateData.category = category;
+    if (notes !== undefined) updateData.notes = notes;
+    if (competition_level !== undefined) updateData.competition_level = competition_level;
+    if (related_keywords !== undefined) updateData.related_keywords = related_keywords;
+
+    const result = keywordService.updateKeywordInfo(req.params.id, updateData);
+    
+    if (!result) {
+      return res.status(404).json({
+        success: false,
+        error: '关键词不存在'
+      });
+    }
+
+    res.json({
+      success: true,
+      message: '更新成功',
+      data: result
     });
   } catch (error) {
     res.status(500).json({
@@ -252,6 +295,140 @@ router.get('/:id/history', (req, res) => {
     res.json({
       success: true,
       data: history
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+/**
+ * PUT /api/keywords/batch/status
+ * 批量更新关键词状态
+ */
+router.put('/batch/status', (req, res) => {
+  try {
+    const { ids, status } = req.body;
+    
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: '请提供有效的关键词ID列表'
+      });
+    }
+
+    if (!Object.values(KEYWORD_STATUS).includes(status)) {
+      return res.status(400).json({
+        success: false,
+        error: '无效的状态值'
+      });
+    }
+
+    const count = keywordService.batchUpdateStatus(ids, status);
+    
+    res.json({
+      success: true,
+      message: `成功更新 ${count} 条记录`,
+      data: { count }
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+/**
+ * PUT /api/keywords/batch
+ * 批量更新关键词信息
+ */
+router.put('/batch', (req, res) => {
+  try {
+    const { ids, data } = req.body;
+    
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: '请提供有效的关键词ID列表'
+      });
+    }
+
+    if (!data || Object.keys(data).length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: '请提供要更新的数据'
+      });
+    }
+
+    const count = keywordService.batchUpdateInfo(ids, data);
+    
+    res.json({
+      success: true,
+      message: `成功更新 ${count} 条记录`,
+      data: { count }
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+/**
+ * POST /api/keywords/batch/delete
+ * 批量删除关键词
+ */
+router.post('/batch/delete', (req, res) => {
+  try {
+    const { ids } = req.body;
+    
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: '请提供有效的关键词ID列表'
+      });
+    }
+
+    const count = keywordService.batchDelete(ids);
+    
+    res.json({
+      success: true,
+      message: `成功删除 ${count} 条记录`,
+      data: { count }
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+/**
+ * POST /api/keywords/batch/sync
+ * 批量同步到飞书
+ */
+router.post('/batch/sync', async (req, res) => {
+  try {
+    const { ids } = req.body;
+    
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: '请提供有效的关键词ID列表'
+      });
+    }
+
+    const result = await keywordService.batchSyncToFeishu(ids);
+    
+    res.json({
+      success: true,
+      message: `成功同步 ${result.synced} 条记录`,
+      data: result
     });
   } catch (error) {
     res.status(500).json({

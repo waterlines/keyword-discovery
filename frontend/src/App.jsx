@@ -10,6 +10,7 @@ import {
 } from '@ant-design/icons'
 import Dashboard from './pages/Dashboard'
 import Keywords from './pages/Keywords'
+import KeywordDetail from './pages/KeywordDetail'
 import Tasks from './pages/Tasks'
 import Settings from './pages/Settings'
 
@@ -115,6 +116,7 @@ function App() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/keywords" element={<Keywords />} />
+            <Route path="/keywords/:id" element={<KeywordDetail />} />
             <Route path="/tasks" element={<Tasks />} />
             <Route path="/settings" element={<Settings />} />
           </Routes>
